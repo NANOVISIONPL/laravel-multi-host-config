@@ -1,6 +1,6 @@
 {
     "name": "nanovisionpl/laravel-multi-host-config",
-    "description": "Konfiguracja Laravel zależna od hosta.",
+    "description": "Load host-specific settings before Laravel starts.",
     "type": "library",
     "license": "MIT",
     "require": {
