@@ -31,6 +31,7 @@ class Setup
     private static ?array $originalPhpEnv = null;
     private static ?array $originalProcessEnv = null;
     private static array $hostConfigurations = [];
+    private static array $localEnvByRoot = [];
     private static bool $rebuildingCache = false;
 
     private string $rebuildMarkerPath;
@@ -158,9 +159,18 @@ class Setup
 
     public static function detectHost(string $rootDirectory): ?string
     {
-        return self::environmentHost()
+        $host = self::environmentHost()
             ?: strtolower(trim($_SERVER['HTTP_HOST'] ?? ''))
             ?: self::autodetectHost($rootDirectory);
+
+        if ($host !== null) {
+            return $host;
+        }
+
+        $localEnv = self::loadLocalEnv($rootDirectory);
+        $urlHost = parse_url($localEnv['APP_URL'] ?? '', PHP_URL_HOST);
+
+        return is_string($urlHost) ? strtolower($urlHost) : null;
     }
 
     private static function environmentHost(): string
@@ -213,9 +223,10 @@ class Setup
         return array_change_key_case($values, CASE_UPPER);
     }
 
-    private function loadLocalEnv(): array
+    private static function loadLocalEnv(string $rootDirectory): array
     {
-        return Dotenv::createArrayBacked($this->rootDir)->safeLoad();
+        return self::$localEnvByRoot[$rootDirectory]
+            ??= Dotenv::createArrayBacked($rootDirectory)->safeLoad();
     }
 
     private function setLocalEnv(string $key, mixed $value): string
@@ -248,7 +259,7 @@ class Setup
         self::$originalPhpEnv ??= self::normalizeEnvironment($_ENV);
         self::$originalProcessEnv ??= self::normalizeEnvironment(getenv());
         $config = array_replace(
-            self::normalizeEnvironment($this->loadLocalEnv()),
+            self::normalizeEnvironment(self::loadLocalEnv($this->rootDir)),
             self::normalizeEnvironment(self::hostConfiguration($this->rootDir, $httpHost) ?? []),
         );
         $config = array_replace(
